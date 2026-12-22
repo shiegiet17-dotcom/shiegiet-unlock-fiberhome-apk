@@ -36,13 +36,35 @@ jobs:
           cython --version
           buildozer --version
 
+      - name: Install Android SDK & Build-Tools 33.0.2
+        run: |
+          set -e
+          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          TMP_DIR="$(mktemp -d)"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          curl -fsSL -o "$TMP_DIR/cmdline-tools.zip" \
+            "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+          unzip -q "$TMP_DIR/cmdline-tools.zip" -d "$TMP_DIR"
+          rm -rf "$SDK_ROOT/cmdline-tools/latest"
+          mv "$TMP_DIR/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+          rm -rf "$TMP_DIR"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" \
+            "platform-tools" \
+            "platforms;android-33" \
+            "build-tools;33.0.2"
+          ls -la "$SDK_ROOT/build-tools/33.0.2/aidl"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools:$SDK_ROOT/build-tools/33.0.2" >> "$GITHUB_PATH"
+
       - name: Cache Buildozer & Android SDK/NDK
         uses: actions/cache@v4
         with:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-v3-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-v4-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
 
       - name: Build APK with Buildozer
         run: |
