@@ -19,6 +19,7 @@ jobs:
 
       - name: Install system dependencies
         run: |
+          set -e
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             git zip unzip openjdk-17-jdk python3-venv python3-dev \
@@ -27,17 +28,17 @@ jobs:
 
       - name: Install Buildozer & Cython
         run: |
-          python3 -m venv .venv
-          .venv/bin/python -m pip install --upgrade pip wheel setuptools
-          .venv/bin/pip install buildozer "cython<3.0"
-          .venv/bin/python -c "import Cython; print(Cython.__version__)"
-          .venv/bin/buildozer --version
+          set -e
+          python3 -m venv "$GITHUB_WORKSPACE/.venv"
+          "$GITHUB_WORKSPACE/.venv/bin/python" -m pip install --upgrade pip wheel setuptools
+          "$GITHUB_WORKSPACE/.venv/bin/pip" install buildozer "cython<3.0"
+          ls -la "$GITHUB_WORKSPACE/.venv/bin/buildozer"
+          "$GITHUB_WORKSPACE/.venv/bin/buildozer" --version
 
       - name: Build APK with Buildozer
-        env:
-          PATH: "${PWD}/.venv/bin:${PATH}"
         run: |
-          buildozer android debug
+          set -e
+          "$GITHUB_WORKSPACE/.venv/bin/buildozer" android debug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
