@@ -41,9 +41,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.buildozer/android/platform
-          key: p4a-platform-v3-${{ hashFiles('buildozer.spec') }}
+          key: p4a-platform-v4-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            p4a-platform-v3-
+            p4a-platform-v4-
 
       - name: Install Buildozer & Cython
         run: |
@@ -75,7 +75,7 @@ jobs:
           export ANDROIDSDK="$HOME/.buildozer/android/platform/android-sdk"
           export ANDROID_HOME="$ANDROIDSDK"
           export ANDROID_SDK_ROOT="$ANDROIDSDK"
-          export ANDROIDNDK="$HOME/.buildozer/android/platform/android-ndk-r25b"
+          export ANDROIDNDK="$HOME/.buildozer/android/platform/android-ndk-r28c"
           export ANDROID_NDK="$ANDROIDNDK"
           export ANDROID_NDK_HOME="$ANDROIDNDK"
           export ANDROID_NDK_ROOT="$ANDROIDNDK"
