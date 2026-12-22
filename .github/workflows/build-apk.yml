@@ -29,7 +29,7 @@ jobs:
           sudo apt-get -o APT::Acquire::Retries=3 update
           sudo apt-get -o APT::Acquire::Retries=3 install -y --no-install-recommends \
             git zip unzip python3-dev python3-pip \
-            autoconf libtool pkg-config zlib1g-dev \
+            autoconf automake libtool libltdl-dev m4 pkg-config zlib1g-dev \
             libncurses-dev cmake libffi-dev libssl-dev lld clang
 
       - name: Install Buildozer & Cython
@@ -75,7 +75,7 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-v9-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-v11-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
 
       - name: Build APK with Buildozer
         env:
@@ -90,10 +90,9 @@ jobs:
           buildozer android debug 2>&1 | tee logs/buildozer.log
           STATUS=${PIPESTATUS[0]}
           if [ "$STATUS" -ne 0 ]; then
-            echo "=== MATCHED ERRORS IN BUILDOZER LOG ==="
-            grep -nE "(error:|Error:|Exception:|STDERR:|No such file|undefined reference|Failed building)" logs/buildozer.log | tail -n 40 || true
-            echo "=== LAST 60 LINES OF BUILDOZER LOG ==="
-            tail -n 60 logs/buildozer.log || true
+            grep -nE "(error:|Error:|Exception:|STDERR:|No such file|undefined reference|Failed building|Command failed:)" logs/buildozer.log | tail -n 50 > logs/error-only.log || true
+            echo "=== ERROR-ONLY LOG ==="
+            cat logs/error-only.log || true
             exit "$STATUS"
           fi
 
@@ -102,7 +101,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: buildozer-failure-log
-          path: logs/buildozer.log
+          path: |
+            logs/buildozer.log
+            logs/error-only.log
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
