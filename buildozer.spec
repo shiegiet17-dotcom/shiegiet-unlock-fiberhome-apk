@@ -1,57 +1,37 @@
-name: Build Android APK
+[app]
 
-on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
+title = FiberHome Unlock Tool
+package.name = fiberhomeunlock
+package.domain = org.shiegiet
 
-jobs:
-  build:
-    runs-on: ubuntu-22.04
+source.dir = .
+source.include_exts = py,png,jpg,kv,atlas,json,txt
+source.exclude_dirs = tests,bin,.venv,.github,__pycache__
 
-    steps:
-      - uses: actions/checkout@v4
+version = 0.1
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
+requirements = python3,kivy
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
+orientation = portrait
 
-      - name: Install dependencies
-        run: |
-          sudo apt update
-          sudo apt install -y \
-            git zip unzip \
-            autoconf automake libtool pkg-config \
-            zlib1g-dev libffi-dev libssl-dev \
-            build-essential ccache \
-            libltdl-dev
+fullscreen = 0
 
-          python -m pip install --upgrade pip
-          pip install buildozer Cython==0.29.36
+android.permissions = INTERNET,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE
 
-      - name: Build APK
-        run: |
-          buildozer android clean
-          buildozer -v android debug
+android.api = 33
+android.minapi = 21
+android.ndk = 25b
+android.ndk_api = 21
+android.private_storage = True
+android.accept_sdk_license = True
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: FiberHome-Unlock-APK
-          path: bin/*.apk
+android.archs = arm64-v8a,armeabi-v7a
 
-      - name: Upload Logs
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Buildozer-Logs
-          path: |
-            .buildozer
-            *.log
-          if-no-files-found: ignore
+android.build_tools_version = 33.0.2
+
+android.enable_androidx = True
+
+[buildozer]
+
+log_level = 2
+warn_on_root = 1
