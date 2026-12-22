@@ -75,6 +75,11 @@ jobs:
           export ANDROIDSDK="$HOME/.buildozer/android/platform/android-sdk"
           export ANDROID_HOME="$ANDROIDSDK"
           export ANDROID_SDK_ROOT="$ANDROIDSDK"
+          export ANDROIDNDK="$HOME/.buildozer/android/platform/android-ndk-r25b"
+          export ANDROID_NDK="$ANDROIDNDK"
+          export ANDROID_NDK_HOME="$ANDROIDNDK"
+          export ANDROID_NDK_ROOT="$ANDROIDNDK"
+          unset ANDROID_NDK_LATEST_HOME
           mkdir -p .buildozer/logs
           buildozer -v android debug 2>&1 | tee buildozer-runner.log
           ls -lh bin/*.apk
