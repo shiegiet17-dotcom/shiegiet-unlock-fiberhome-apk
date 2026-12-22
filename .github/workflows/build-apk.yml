@@ -3,13 +3,15 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-24.04
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Python
@@ -25,49 +27,12 @@ jobs:
 
       - name: Install system dependencies
         run: |
-          set -e
-          sudo apt-get -o APT::Acquire::Retries=3 update
-          sudo apt-get -o APT::Acquire::Retries=3 install -y --no-install-recommends \
-            git zip unzip python3-dev python3-pip \
-            autoconf automake libtool libltdl-dev m4 pkg-config zlib1g-dev \
-            libncurses-dev cmake libffi-dev libssl-dev lld clang
-
-      - name: Install Buildozer & Cython
-        run: |
-          set -e
-          python3 -m pip install --upgrade pip wheel setuptools
-          pip install --upgrade "cython<3.0" buildozer
-          echo "$(python3 -c 'import sysconfig; print(sysconfig.get_path("scripts"))')" >> "$GITHUB_PATH"
-          which cython buildozer
-          cython --version
-          buildozer --version
-
-      - name: Install Android SDK & Build-Tools 33.0.2
-        run: |
-          set -e
-          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
-          TMP_DIR="$(mktemp -d)"
-          mkdir -p "$SDK_ROOT/cmdline-tools" "$SDK_ROOT/tools/bin"
-          curl -fsSL --retry 3 -o "$TMP_DIR/cmdline-tools.zip" \
-            "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
-          unzip -q "$TMP_DIR/cmdline-tools.zip" -d "$TMP_DIR"
-          rm -rf "$SDK_ROOT/cmdline-tools/latest"
-          mv "$TMP_DIR/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
-          rm -rf "$TMP_DIR"
-          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null
-          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" \
-            "platform-tools" \
-            "platforms;android-33" \
-            "build-tools;33.0.2"
-          cat <<EOF > "$SDK_ROOT/tools/bin/sdkmanager"
-          #!/usr/bin/env bash
-          exec "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "\$@"
-          EOF
-          chmod +x "$SDK_ROOT/tools/bin/sdkmanager"
-          ls -la "$SDK_ROOT/build-tools/33.0.2/aidl" "$SDK_ROOT/tools/bin/sdkmanager"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$SDK_ROOT/platform-tools:$SDK_ROOT/build-tools/33.0.2" >> "$GITHUB_PATH"
+          sudo apt-get update
+          sudo apt-get install -y \
+            git zip unzip openjdk-17-jdk \
+            autoconf automake libtool libltdl-dev m4 pkg-config cmake \
+            libffi-dev libssl-dev zlib1g-dev \
+            build-essential ccache
 
       - name: Cache Buildozer & Android SDK/NDK
         uses: actions/cache@v4
@@ -75,38 +40,36 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-v11-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-v12-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          restore-keys: |
+            buildozer-v12-${{ runner.os }}-
+
+      - name: Install Buildozer & Cython
+        run: |
+          python -m pip install --upgrade pip
+          pip install --upgrade buildozer cython==0.29.36 setuptools wheel
 
       - name: Build APK with Buildozer
         env:
           ANDROID_NDK_HOME: /home/runner/.buildozer/android/platform/android-ndk-r25b
-          ANDROID_NDK_ROOT: /home/runner/.buildozer/android/platform/android-ndk-r25b
-          ANDROID_NDK_LATEST_HOME: /home/runner/.buildozer/android/platform/android-ndk-r25b
-          ANDROID_NDK: /home/runner/.buildozer/android/platform/android-ndk-r25b
+          ANDROIDSDK: /home/runner/.buildozer/android/platform/android-sdk
+          ANDROIDNDK: /home/runner/.buildozer/android/platform/android-ndk-r25b
         run: |
-          set -o pipefail
-          mkdir -p logs
-          grep -nE "android\.(api|sdk|ndk|build_tools_version|sdk_path|skip_update)" buildozer.spec || true
-          buildozer android debug 2>&1 | tee logs/buildozer.log
-          STATUS=${PIPESTATUS[0]}
-          if [ "$STATUS" -ne 0 ]; then
-            grep -nE "(error:|Error:|Exception:|STDERR:|No such file|undefined reference|Failed building|Command failed:)" logs/buildozer.log | tail -n 50 > logs/error-only.log || true
-            echo "=== ERROR-ONLY LOG ==="
-            cat logs/error-only.log || true
-            exit "$STATUS"
-          fi
-
-      - name: Upload build log on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: buildozer-failure-log
-          path: |
-            logs/buildozer.log
-            logs/error-only.log
+          buildozer android clean
+          buildozer android debug
 
       - name: Upload APK artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: shiegiet-unlock-fiberhome-apk
           path: bin/*.apk
+          if-no-files-found: ignore
+
+      - name: Upload failure log if failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: buildozer-failure-log
+          path: .buildozer/logs/*.log
+          if-no-files-found: ignore
