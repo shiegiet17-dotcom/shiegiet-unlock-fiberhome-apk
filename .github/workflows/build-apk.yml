@@ -20,52 +20,67 @@ jobs:
           python-version: "3.11"
 
       - name: Set up Temurin JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Install system dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            git zip unzip openjdk-17-jdk \
-            autoconf automake libtool libltdl-dev m4 pkg-config cmake \
-            libffi-dev libssl-dev zlib1g-dev \
-            build-essential ccache
+          for i in 1 2 3; do
+            sudo apt-get update -o Acquire::Retries=3 && \
+            sudo apt-get install -y -o Acquire::Retries=3 \
+              git zip unzip curl \
+              autoconf automake libtool libltdl-dev m4 pkg-config cmake \
+              libffi-dev libssl-dev zlib1g-dev \
+              build-essential ccache && break
+            sleep 5
+          done
+
+      - name: Restore Android SDK/NDK cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.buildozer/android/platform
+          key: p4a-platform-v2-${{ hashFiles('buildozer.spec') }}
+          restore-keys: |
+            p4a-platform-v2-
 
       - name: Install Buildozer & Cython
         run: |
           python -m pip install --upgrade pip
           pip install --upgrade buildozer cython==0.29.36 setuptools wheel
 
-      - name: Install Android SDK & Build-Tools
+      - name: Install Android Command-Line Tools & SDK
         run: |
-          mkdir -p ~/.buildozer/android/platform/android-sdk
-          buildozer android update || true
           SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
-          CMDLINE=$(find "$SDK_ROOT" -name "sdkmanager" 2>/dev/null | head -n 1 || true)
-          if [ -n "$CMDLINE" ]; then
-            yes | "$CMDLINE" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-            yes | "$CMDLINE" --sdk_root="$SDK_ROOT" \
-              "platform-tools" \
-              "platforms;android-33" \
-              "build-tools;33.0.2"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdtools.zip
+            unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            mv /tmp/cmdtools/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
+            rm -rf /tmp/cmdtools /tmp/cmdtools.zip
           fi
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
+            "platform-tools" \
+            "platforms;android-33" \
+            "build-tools;33.0.2"
 
       - name: Build APK with Buildozer
         run: |
           export ANDROIDSDK="$HOME/.buildozer/android/platform/android-sdk"
           export ANDROID_HOME="$ANDROIDSDK"
-          yes | buildozer -v android debug 2>&1 | tee buildozer-runner.log
+          mkdir -p .buildozer/logs
+          buildozer -v android debug 2>&1 | tee buildozer-runner.log
+          ls -lh bin/*.apk
 
       - name: Upload APK artifact
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: shiegiet-unlock-fiberhome-apk
           path: bin/*.apk
-          if-no-files-found: ignore
 
       - name: Upload failure log if failed
         if: failure()
