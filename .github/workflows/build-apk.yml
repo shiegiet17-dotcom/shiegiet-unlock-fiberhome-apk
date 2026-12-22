@@ -30,9 +30,9 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-v2-${{ runner.os }}-${{ hashFiles('buildozer.spec', 'requirements.txt') }}
+          key: buildozer-v3-${{ runner.os }}-${{ hashFiles('buildozer.spec', 'requirements.txt') }}
           restore-keys: |
-            buildozer-v2-${{ runner.os }}-
+            buildozer-v3-${{ runner.os }}-
 
       - name: Install system dependencies
         run: |
@@ -105,9 +105,18 @@ jobs:
         run: |
           rm -rf .buildozer/android/platform/build-*
 
-      - name: Prepare p4a & patch libthorg clang lookup
+      - name: Bootstrap SDK build-tools & patch libthorg
         run: |
-          buildozer android update || true
+          buildozer android debug || true
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          SDKMANAGER=$(find "$SDK_DIR" -name "sdkmanager" -type f 2>/dev/null | head -n 1)
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" \
+              "platform-tools" \
+              "platforms;android-33" \
+              "build-tools;33.0.2"
+          fi
+          find "$SDK_DIR/build-tools" -name "aidl" 2>/dev/null || true
           python3 - <<'EOF'
           from pathlib import Path
           import re
