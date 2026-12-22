@@ -5,6 +5,10 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -30,9 +34,9 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-v3-${{ runner.os }}-${{ hashFiles('buildozer.spec', 'requirements.txt') }}
+          key: buildozer-v4-${{ runner.os }}-${{ hashFiles('buildozer.spec', 'requirements.txt') }}
           restore-keys: |
-            buildozer-v3-${{ runner.os }}-
+            buildozer-v4-${{ runner.os }}-
 
       - name: Install system dependencies
         run: |
@@ -72,6 +76,7 @@ jobs:
               "android.ndk",
               "android.ndk_api",
               "android.api",
+              "log_level",
           }
           seen = set()
           cleaned = []
@@ -85,9 +90,8 @@ jobs:
                       seen.add(key)
               cleaned.append(line)
 
-          text = "\n".join(cleaned) + "\n"
           cp = configparser.ConfigParser(interpolation=None)
-          cp.read_string(text)
+          cp.read_string("\n".join(cleaned) + "\n")
 
           cp["app"]["android.ndk"] = "25c"
           cp["app"]["android.ndk_api"] = "21"
@@ -95,6 +99,7 @@ jobs:
           cp["app"]["android.build_tools_version"] = "33.0.2"
           cp["app"]["android.accept_sdk_license"] = "True"
           cp["app"]["p4a.branch"] = "master"
+          cp["buildozer"]["log_level"] = "2"
 
           buf = io.StringIO()
           cp.write(buf)
@@ -107,8 +112,8 @@ jobs:
 
       - name: Bootstrap SDK build-tools & patch libthorg
         run: |
-          buildozer android debug || true
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          buildozer android debug > bootstrap.log 2>&1 || true
           SDKMANAGER=$(find "$SDK_DIR" -name "sdkmanager" -type f 2>/dev/null | head -n 1)
           if [ -n "$SDKMANAGER" ]; then
             yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" \
@@ -116,7 +121,6 @@ jobs:
               "platforms;android-33" \
               "build-tools;33.0.2"
           fi
-          find "$SDK_DIR/build-tools" -name "aidl" 2>/dev/null || true
           python3 - <<'EOF'
           from pathlib import Path
           import re
@@ -150,8 +154,18 @@ jobs:
           EOF
 
       - name: Build APK with Buildozer
+        timeout-minutes: 25
         run: |
-          buildozer android debug
+          set -o pipefail
+          buildozer android debug 2>&1 | tee buildozer-full.log
+          EXIT_CODE=${PIPESTATUS[0]}
+          if [ "$EXIT_CODE" -ne 0 ]; then
+            echo "=== LAST 120 LINES ==="
+            tail -n 120 buildozer-full.log
+            echo "=== ERROR / TRACEBACK MATCHES ==="
+            grep -iE "traceback|error:|failed|command failed|no such file|undefined reference|ld\.lld|clang" buildozer-full.log | tail -n 60 || true
+          fi
+          exit "$EXIT_CODE"
 
       - name: Upload APK artifact
         if: success()
@@ -165,6 +179,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: buildozer-failure-log
+          if-no-files-found: ignore
           path: |
+            buildozer-full.log
+            bootstrap.log
             .buildozer/.logs/*.txt
             buildozer.spec
