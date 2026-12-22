@@ -69,7 +69,7 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-v5-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-v6-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
 
       - name: Build APK with Buildozer
         env:
@@ -79,9 +79,23 @@ jobs:
           ANDROID_NDK_LATEST_HOME: /home/runner/.buildozer/android/platform/android-ndk-r25b
           ANDROID_NDK: /home/runner/.buildozer/android/platform/android-ndk-r25b
         run: |
-          set -e
+          set -o pipefail
+          mkdir -p logs
           grep -nE "android\.(api|sdk|ndk|build_tools_version|sdk_path|skip_update)" buildozer.spec || true
-          buildozer android debug
+          buildozer android debug 2>&1 | tee logs/buildozer.log
+          STATUS=${PIPESTATUS[0]}
+          if [ "$STATUS" -ne 0 ]; then
+            echo "=== LAST 60 LINES OF BUILDOZER LOG ==="
+            tail -n 60 logs/buildozer.log || true
+            exit "$STATUS"
+          fi
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: buildozer-failure-log
+          path: logs/buildozer.log
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
