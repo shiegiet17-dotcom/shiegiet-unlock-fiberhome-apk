@@ -1,0 +1,32 @@
+- name: Build APK with Buildozer
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          buildozer android debug 2>&1 | tee buildozer-full.log
+          EXIT_CODE=${PIPESTATUS[0]}
+          if [ "$EXIT_CODE" -ne 0 ]; then
+            echo "=== LAST 120 LINES ==="
+            tail -n 120 buildozer-full.log
+            echo "=== ERROR / TRACEBACK MATCHES ==="
+            grep -iE "traceback|error:|failed|command failed|no such file|undefined reference|ld\.lld|clang" buildozer-full.log | tail -n 60 || true
+          fi
+          exit "$EXIT_CODE"
+
+      - name: Upload APK artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fiberhomeunlock-apk
+          path: bin/*.apk
+
+      - name: Upload failure log if failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: buildozer-failure-log
+          if-no-files-found: ignore
+          path: |
+            buildozer-full.log
+            bootstrap.log
+            .buildozer/.logs/*.txt
+            buildozer.spec
