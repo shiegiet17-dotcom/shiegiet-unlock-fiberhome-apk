@@ -41,9 +41,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.buildozer/android/platform
-          key: p4a-platform-v2-${{ hashFiles('buildozer.spec') }}
+          key: p4a-platform-v3-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            p4a-platform-v2-
+            p4a-platform-v3-
 
       - name: Install Buildozer & Cython
         run: |
@@ -53,15 +53,17 @@ jobs:
       - name: Install Android Command-Line Tools & SDK
         run: |
           SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p "$SDK_ROOT/cmdline-tools"
+          mkdir -p "$SDK_ROOT/cmdline-tools/latest"
           if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
             curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdtools.zip
             unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
-            rm -rf "$SDK_ROOT/cmdline-tools/latest"
-            mv /tmp/cmdtools/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
+            cp -r /tmp/cmdtools/cmdline-tools/* "$SDK_ROOT/cmdline-tools/latest/"
             rm -rf /tmp/cmdtools /tmp/cmdtools.zip
           fi
+          mkdir -p "$SDK_ROOT/tools/bin"
+          ln -sf "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$SDK_ROOT/tools/bin/sdkmanager"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
             "platform-tools" \
@@ -72,6 +74,7 @@ jobs:
         run: |
           export ANDROIDSDK="$HOME/.buildozer/android/platform/android-sdk"
           export ANDROID_HOME="$ANDROIDSDK"
+          export ANDROID_SDK_ROOT="$ANDROIDSDK"
           mkdir -p .buildozer/logs
           buildozer -v android debug 2>&1 | tee buildozer-runner.log
           ls -lh bin/*.apk
