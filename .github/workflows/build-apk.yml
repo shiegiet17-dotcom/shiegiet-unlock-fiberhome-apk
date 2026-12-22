@@ -42,11 +42,12 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-v3-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
 
       - name: Build APK with Buildozer
         run: |
           set -e
+          grep -nE "android\.(api|sdk|ndk|build_tools_version)" buildozer.spec || true
           buildozer android debug
 
       - name: Upload APK artifact
