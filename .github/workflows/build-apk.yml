@@ -27,14 +27,14 @@ jobs:
 
       - name: Install Buildozer & Cython
         run: |
-          python3 -m pip install --upgrade pip wheel setuptools
-          python3 -m pip install --user --upgrade buildozer cython==0.29.36
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip wheel setuptools
+          .venv/bin/pip install buildozer cython==0.29.36
+          .venv/bin/buildozer --version
 
       - name: Build APK with Buildozer
-        env:
-          PATH: "${PATH}:${HOME}/.local/bin"
         run: |
-          buildozer android debug
+          .venv/bin/buildozer android debug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
